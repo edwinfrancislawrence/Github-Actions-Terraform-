@@ -37,6 +37,77 @@
 
 ##### condition based after plan approval only apply #######
 
+# name: Terraform Deploy
+
+# on:
+#   # push:
+#   #   branches: [ main ]
+#   workflow_dispatch:
+
+# jobs:
+#   plan:
+#     name: Terraform Plan
+#     runs-on: ubuntu-latest
+
+#     env:
+#       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+#       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+#       AWS_DEFAULT_REGION: us-west-2
+
+#     steps:
+#       - name: Checkout
+#         uses: actions/checkout@v4
+
+#       - name: Setup Terraform
+#         uses: hashicorp/setup-terraform@v3
+
+#       - name: Terraform Init
+#         run: terraform init
+
+#       - name: Terraform Validate
+#         run: terraform validate
+
+#       - name: Terraform Plan
+#         run: terraform plan -out=tfplan
+
+#       - name: Upload Plan Artifact
+#         uses: actions/upload-artifact@v4
+#         with:
+#           name: tfplan
+#           path: tfplan
+
+#   apply:
+#     name: Terraform Apply
+#     runs-on: ubuntu-latest
+#     needs: plan
+#     environment: production   # 👈 requires manual approval
+
+#     env:
+#       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+#       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+#       AWS_DEFAULT_REGION: us-west-2
+
+#     steps:
+#       - name: Checkout
+#         uses: actions/checkout@v4
+
+#       - name: Setup Terraform
+#         uses: hashicorp/setup-terraform@v3
+
+#       - name: Terraform Init
+#         run: terraform init
+
+#       - name: Download Plan Artifact
+#         uses: actions/download-artifact@v4
+#         with:
+#           name: tfplan
+
+#       - name: Terraform Apply
+#         run: terraform apply -auto-approve tfplan
+
+
+#### (OIDC) condition based after plan approval only apply #######
+
 name: Terraform Deploy
 
 on:
@@ -44,19 +115,26 @@ on:
   #   branches: [ main ]
   workflow_dispatch:
 
+# 1. ✅ REQUIRED PERMISSIONS FOR OIDC
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   plan:
     name: Terraform Plan
     runs-on: ubuntu-latest
 
-    env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: us-west-2
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # 2. ✅ CONFIGURE AWS CREDENTIALS VIA OIDC FOR PLAN
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-west-2
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
@@ -82,14 +160,16 @@ jobs:
     needs: plan
     environment: production   # 👈 requires manual approval
 
-    env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: us-west-2
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # 3. ✅ CONFIGURE AWS CREDENTIALS VIA OIDC FOR APPLY
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-west-2
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
